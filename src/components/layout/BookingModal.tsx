@@ -1,6 +1,15 @@
 'use client';
 import { useState } from 'react';
-import { X, Calendar, Clock, User, Phone, Mail, ChevronDown, CheckCircle2 } from 'lucide-react';
+import {
+  X,
+  Calendar,
+  Clock,
+  User,
+  Phone,
+  Mail,
+  ChevronDown,
+  CheckCircle2,
+} from 'lucide-react';
 
 interface BookingModalProps {
   isOpen: boolean;
@@ -22,9 +31,13 @@ const services = [
   'Follow-Up Visit',
 ];
 
+const today = new Date().toISOString().split('T')[0];
+
 export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
   const [step, setStep] = useState(1);
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [form, setForm] = useState({
     name: '',
     phone: '',
@@ -37,19 +50,54 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
 
   if (!isOpen) return null;
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+  ) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setLoading(true);
+    setError('');
+
+    try {
+      const res = await fetch('/api/send-confirmation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error || 'Something went wrong');
+
+      setSubmitted(true);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(err.message || 'Booking failed. Please try again.');
+      } else {
+        setError('Booking failed. Please try again.');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const resetAndClose = () => {
     setStep(1);
     setSubmitted(false);
-    setForm({ name: '', phone: '', email: '', service: '', date: '', time: '', notes: '' });
+    setLoading(false);
+    setError('');
+    setForm({
+      name: '',
+      phone: '',
+      email: '',
+      service: '',
+      date: '',
+      time: '',
+      notes: '',
+    });
     onClose();
   };
 
@@ -67,9 +115,13 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
         <div className="sticky top-0 bg-cream-50 rounded-t-[2rem] px-8 pt-8 pb-5 border-b border-cream-200 z-10">
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="font-display font-bold text-2xl text-warmgray-900">Book an Appointment</h2>
+              <h2 className="font-display font-bold text-2xl text-warmgray-900">
+                Book an Appointment
+              </h2>
               <p className="text-warmgray-500 text-sm mt-1">
-                {submitted ? 'All done!' : `Step ${step} of 2 — ${step === 1 ? 'Your Details' : 'Choose a Slot'}`}
+                {submitted
+                  ? 'All done!'
+                  : `Step ${step} of 2 — ${step === 1 ? 'Your Details' : 'Choose a Slot'}`}
               </p>
             </div>
             <button
@@ -93,7 +145,7 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
 
         <div className="px-8 py-7">
           {submitted ? (
-            /* Success state */
+            /* ── Success state ── */
             <div className="text-center py-8">
               <div className="w-20 h-20 rounded-full bg-sage-100 flex items-center justify-center mx-auto mb-6">
                 <CheckCircle2 size={40} className="text-sage-500" />
@@ -102,12 +154,20 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                 Appointment Requested!
               </h3>
               <p className="text-warmgray-500 leading-relaxed mb-2">
-                Thank you, <strong className="text-warmgray-700">{form.name}</strong>. We&apos;ve received your request for{' '}
+                Thank you,{' '}
+                <strong className="text-warmgray-700">{form.name}</strong>. We&apos;ve received
+                your request for{' '}
                 <strong className="text-warmgray-700">{form.date}</strong> at{' '}
                 <strong className="text-warmgray-700">{form.time}</strong>.
               </p>
+              <p className="text-warmgray-400 text-sm mb-2">
+                {form.email
+                  ? `A confirmation email has been sent to ${form.email}.`
+                  : 'Our team will confirm your appointment via SMS or call within 2 hours.'}
+              </p>
               <p className="text-warmgray-400 text-sm mb-8">
-                Our team will confirm your appointment via SMS or call within 2 hours.
+                For any changes, call us at{' '}
+                <span className="text-sage-600 font-medium">+91 98849 35516</span>.
               </p>
               <button onClick={resetAndClose} className="btn-primary mx-auto">
                 Done
@@ -116,6 +176,7 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
           ) : (
             <form onSubmit={handleSubmit}>
               {step === 1 ? (
+                /* ── Step 1: Personal details ── */
                 <div className="flex flex-col gap-5">
                   {/* Name */}
                   <div>
@@ -123,7 +184,10 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                       Full Name
                     </label>
                     <div className="relative">
-                      <User size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-warmgray-400" />
+                      <User
+                        size={16}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 text-warmgray-400"
+                      />
                       <input
                         name="name"
                         type="text"
@@ -142,7 +206,10 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                       Phone Number
                     </label>
                     <div className="relative">
-                      <Phone size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-warmgray-400" />
+                      <Phone
+                        size={16}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 text-warmgray-400"
+                      />
                       <input
                         name="phone"
                         type="tel"
@@ -158,16 +225,22 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                   {/* Email */}
                   <div>
                     <label className="block text-xs font-semibold text-warmgray-600 mb-2 tracking-wide uppercase">
-                      Email Address
+                      Email Address{' '}
+                      <span className="text-warmgray-400 normal-case font-normal">
+                        (optional — for confirmation email)
+                      </span>
                     </label>
                     <div className="relative">
-                      <Mail size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-warmgray-400" />
+                      <Mail
+                        size={16}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 text-warmgray-400"
+                      />
                       <input
                         name="email"
                         type="email"
                         value={form.email}
                         onChange={handleChange}
-                        placeholder="Optional"
+                        placeholder="you@example.com"
                         className="w-full pl-10 pr-4 py-3.5 rounded-xl border-2 border-cream-200 bg-white text-warmgray-800 text-sm focus:outline-none focus:border-sage-400 transition-colors"
                       />
                     </div>
@@ -179,7 +252,10 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                       Type of Visit
                     </label>
                     <div className="relative">
-                      <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-warmgray-400 pointer-events-none" />
+                      <ChevronDown
+                        size={16}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-warmgray-400 pointer-events-none"
+                      />
                       <select
                         name="service"
                         required
@@ -189,7 +265,9 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                       >
                         <option value="">Select a service</option>
                         {services.map((s) => (
-                          <option key={s} value={s}>{s}</option>
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
                         ))}
                       </select>
                     </div>
@@ -201,10 +279,11 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                     disabled={!form.name || !form.phone || !form.service}
                     className="btn-primary justify-center mt-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                   >
-                    Choose Date & Time
+                    Choose Date &amp; Time
                   </button>
                 </div>
               ) : (
+                /* ── Step 2: Date & time ── */
                 <div className="flex flex-col gap-6">
                   {/* Date */}
                   <div>
@@ -212,15 +291,18 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                       Preferred Date
                     </label>
                     <div className="relative">
-                      <Calendar size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-warmgray-400" />
+                      <Calendar
+                        size={16}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 text-warmgray-400 pointer-events-none"
+                      />
                       <input
                         name="date"
                         type="date"
                         required
                         value={form.date}
                         onChange={handleChange}
-                        min={new Date().toISOString().split('T')[0]}
-                        className="w-full pl-10 pr-4 py-3.5 rounded-xl border-2 border-cream-200 bg-white text-warmgray-800 text-sm focus:outline-none focus:border-sage-400 transition-colors"
+                        min={today}
+                        className="w-full pl-10 pr-4 py-3.5 rounded-xl border-2 border-cream-200 bg-white text-warmgray-800 text-sm focus:outline-none focus:border-sage-400 transition-colors cursor-pointer"
                       />
                     </div>
                   </div>
@@ -252,7 +334,8 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                   {/* Notes */}
                   <div>
                     <label className="block text-xs font-semibold text-warmgray-600 mb-2 tracking-wide uppercase">
-                      Additional Notes <span className="text-warmgray-400 normal-case font-normal">(optional)</span>
+                      Additional Notes{' '}
+                      <span className="text-warmgray-400 normal-case font-normal">(optional)</span>
                     </label>
                     <textarea
                       name="notes"
@@ -264,20 +347,54 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                     />
                   </div>
 
+                  {/* Error message */}
+                  {error && (
+                    <p className="text-red-500 text-xs text-center -mb-2 bg-red-50 border border-red-100 rounded-xl px-4 py-2.5">
+                      {error}
+                    </p>
+                  )}
+
                   <div className="flex gap-3">
                     <button
                       type="button"
                       onClick={() => setStep(1)}
-                      className="btn-secondary flex-1 justify-center"
+                      disabled={loading}
+                      className="btn-secondary flex-1 justify-center disabled:opacity-50"
                     >
                       Back
                     </button>
                     <button
                       type="submit"
-                      disabled={!form.date || !form.time}
+                      disabled={!form.date || !form.time || loading}
                       className="btn-primary flex-1 justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Confirm Booking
+                      {loading ? (
+                        <span className="flex items-center gap-2">
+                          <svg
+                            className="animate-spin h-4 w-4"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle
+                              className="opacity-25"
+                              cx="12"
+                              cy="12"
+                              r="10"
+                              stroke="currentColor"
+                              strokeWidth="4"
+                            />
+                            <path
+                              className="opacity-75"
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                            />
+                          </svg>
+                          Booking...
+                        </span>
+                      ) : (
+                        'Confirm Booking'
+                      )}
                     </button>
                   </div>
                 </div>
